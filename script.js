@@ -22,6 +22,7 @@ var fL=d.createElement('link');fL.id='m-custom-font';fL.rel='stylesheet';fL.href
 var D={"$RF":"Reparo Físico","$RR":"Reparo Rápido","$SA":"Serviço Adicional","$AG":" Agendado de acordo com a disponibilidade do cliente.","$DC":"fez contato e durante o atendimento ficou inativo durante todo o atendimento, resultando no encerramento automático devido à falta de atividade.","$LT":"fez contato para relatar lentidão em sua conexão. Após verificar as informações junto ao cliente, constatou-se que o problema ocorria tanto nas proximidades quanto em locais mais distantes do roteador/modem, contudo limitava-se à rede Wi-Fi. Foram executados os procedimentos padrões conforme documentados nos registros de eventos, e solicitados alguns procedimentos manuais usuais. "};
 
 var rawD=[
+["teste","Ligação caiu",0,"$RF","testetesteteste",""],
 ["Desconexão Chat","Inatividade Chat",0,"$RF","$DC",""],
 ["Desconexão Chat - Internet","Desconexão Chat",0,"$RF","cliente fez contato para relatar problema em sua conexão a internet. Durante o atendimento, ele ficou inativo durante todo o atendimento, resultando no encerramento automático devido à falta de atividade.",""],
 ["Desconexão Chat - Telefone fixo","Desconexão Chat",0,"$RF","fez contato para relatar problema em seu telefone fixo. Durante o atendimento, ele ficou inativo durante todo o atendimento, resultando no encerramento automático devido à falta de atividade.",""],
