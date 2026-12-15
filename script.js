@@ -472,3 +472,247 @@ function handleExternalFlow(item,isAgd){var fw=d.getElementById('forward')||d.qu
 function toggleAguardar(w){var sw=d.querySelector('button.ant-switch, nz-switch button');if(sw){var chk=sw.classList.contains('ant-switch-checked');if((w && !chk)||(!w && chk))sw.click();}}
 d.getElementById('m-go').onclick=function(){var ct=d.querySelector('input[name="m-ct"]:checked').value,ter=d.getElementById('m-ter').value,smIdx=d.getElementById('m-sm').value,ag=d.getElementById('m-ag').checked,obs=d.getElementById('m-obs').value,isExt=d.getElementById('m-ext').checked;var fMsg=d.getElementById('m-msg').value;if(ct==='terceiro' && ter)fMsg=`Contato com terceiro (${ter}): ${fMsg}`;if(ag)fMsg+='\\n(Aguardando resposta do cliente)';if(obs)fMsg+=`\\n\\nObs: ${obs}`;toggleAguardar(ag);p.style.display='none';var t=d.querySelector('textarea.text-area, textarea[placeholder*="mensagem"]');if(t){setVal(t,fMsg);var item=smIdx!==''?base[parseInt(smIdx, 10)]:null;setTimeout(function(){processTags(item,function(){var sb=d.getElementById('send_button')||d.querySelector('.send-icon')?.closest('button');if(sb){sb.disabled=false;sb.click();}setTimeout(function(){if(isExt && item){handleExternalFlow(item,ag);}},1500);});},500);}};
 })();
+
+/* === MÓDULO: PAINEL CONHECIMENTO (IA GROQ) === */
+(function initConhecimento(){
+  var sb = d.getElementById('m-sidebar');
+  var ca = d.getElementById('m-content-area');
+  if (!sb || !ca || d.getElementById('side-know')) return;
+
+  // 1. Adiciona o botão no menu lateral (acima dos créditos)
+  var sideBtn = d.createElement('div');
+  sideBtn.id = 'side-know';
+  sideBtn.className = 'side-item';
+  sideBtn.innerHTML = '\uD83D\uDCDA Conhecimento';
+  sb.insertBefore(sideBtn, sb.lastElementChild);
+
+  // 2. Cria o painel de conteúdo
+  var panel = d.createElement('div');
+  panel.id = 'content-know';
+  panel.className = 'content-panel';
+  panel.style.display = 'none';
+  panel.innerHTML =
+    '<div class="seg" style="margin-bottom:8px;">' +
+      '<input type="radio" name="kn-tab" id="kn-t-ask" value="ask" checked><label for="kn-t-ask">\uD83D\uDCAC D\xFAvida</label>' +
+      '<input type="radio" name="kn-tab" id="kn-t-top" value="top"><label for="kn-t-top">\uD83D\uDCCC T\xF3picos</label>' +
+      '<input type="radio" name="kn-tab" id="kn-t-doc" value="doc"><label for="kn-t-doc">\uD83D\uDCC4 Docs</label>' +
+    '</div>' +
+
+    // Sub-aba 1: Perguntar / Tirar dúvida
+    '<div id="kn-view-ask">' +
+      '<textarea id="kn-q" rows="3" placeholder="Digite sua d\xFAvida do atendimento aqui..."></textarea>' +
+      '<button type="button" id="kn-ask-btn" class="ia-btn" style="margin-bottom:8px!important;">PERGUNTAR \xC0 IA</button>' +
+      '<div id="kn-ans-box" style="display:none;">' +
+        '<span style="font-size:10px;color:var(--headTxt);font-weight:bold;">Resposta da IA:</span>' +
+        '<textarea id="kn-ans" rows="7" readonly></textarea>' +
+        '<div style="display:flex;gap:4px;">' +
+          '<button type="button" id="kn-copy-ans" class="util-btn">COPIAR RESPOSTA</button>' +
+          '<button type="button" id="kn-use-ans" class="util-btn" style="background:var(--btnBg)!important;color:#fff!important;">USAR NO REGISTRO</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    // Sub-aba 2: Tópicos prontos para uso
+    '<div id="kn-view-top" style="display:none;">' +
+      '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
+        '<input id="kn-top-search" placeholder="\uD83D\uDD0D Filtrar t\xF3picos..." style="margin:0;flex:1;">' +
+        '<button type="button" id="kn-gen-top" class="ia-btn" style="width:auto!important;padding:6px 10px!important;">\u2728 Organizar Docs</button>' +
+      '</div>' +
+      '<div id="kn-top-list" style="display:flex;flex-direction:column;gap:8px;"></div>' +
+    '</div>' +
+
+    // Sub-aba 3: Envio e gestão de documentos
+    '<div id="kn-view-doc" style="display:none;">' +
+      '<div style="font-size:10px;color:var(--headTxt);margin-bottom:4px;">Enviar arquivo (.txt, .md, .csv) ou colar conte\xFAdo abaixo:</div>' +
+      '<input type="file" id="kn-file" accept=".txt,.md,.csv,.json" style="padding:4px;margin-bottom:6px;">' +
+      '<input id="kn-doc-title" placeholder="T\xEDtulo do documento (ex: Regras FWA, Planos...)">' +
+      '<textarea id="kn-doc-text" rows="4" placeholder="Cole aqui o texto do documento/manual..."></textarea>' +
+      '<button type="button" id="kn-save-doc" class="ia-btn" style="margin-bottom:10px!important;">SALVAR NA BASE DE CONHECIMENTO</button>' +
+      '<div style="font-size:10px;color:var(--headTxt);font-weight:bold;margin-bottom:4px;">Documentos salvos (<span id="kn-doc-count">0</span>):</div>' +
+      '<div id="kn-doc-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
+    '</div>';
+  ca.appendChild(panel);
+
+  // 3. Integração com a navegação da barra lateral
+  ['side-reg', 'side-net', 'side-gb', 'side-ai', 'side-vis'].forEach(function(id){
+    var el = d.getElementById(id);
+    if (el) el.addEventListener('click', function(){
+      panel.style.display = 'none';
+      sideBtn.classList.remove('active');
+    });
+  });
+
+  sideBtn.onclick = function(){
+    ['main', 'net', 'gb', 'ai', 'vis'].forEach(function(k){
+      var c = d.getElementById('content-' + k);
+      if (c) c.style.display = 'none';
+      var s = d.getElementById('side-' + (k === 'main' ? 'reg' : k));
+      if (s) s.classList.remove('active');
+    });
+    panel.style.display = 'block';
+    sideBtn.classList.add('active');
+    d.getElementById('m-title-text').innerText = 'Base de Conhecimento (IA)';
+    renderDocs();
+    renderTopics();
+  };
+
+  // Alternar sub-abas
+  d.getElementsByName('kn-tab').forEach(function(r){
+    r.onchange = function(){
+      d.getElementById('kn-view-ask').style.display = this.value === 'ask' ? 'block' : 'none';
+      d.getElementById('kn-view-top').style.display = this.value === 'top' ? 'block' : 'none';
+      d.getElementById('kn-view-doc').style.display = this.value === 'doc' ? 'block' : 'none';
+    };
+  });
+
+  // 4. Armazenamento local (Docs e Tópicos)
+  function getDocs(){ try { return JSON.parse(ls.getItem('y_know_docs') || '[]'); } catch(e){ return []; } }
+  function saveDocs(arr){ ls.setItem('y_know_docs', JSON.stringify(arr)); renderDocs(); }
+  function getTopics(){ try { return JSON.parse(ls.getItem('y_know_topics') || '[]'); } catch(e){ return []; } }
+  function saveTopics(arr){ ls.setItem('y_know_topics', JSON.stringify(arr)); renderTopics(); }
+  function getGroqKey(){
+    var inp = d.getElementById('groq-key');
+    return (inp && inp.value.trim()) || ls.getItem('groq_api_key') || '';
+  }
+
+  function renderDocs(){
+    var docs = getDocs(), list = d.getElementById('kn-doc-list');
+    d.getElementById('kn-doc-count').innerText = docs.length;
+    if (!docs.length){ list.innerHTML = '<div style="font-size:10px;opacity:.7;">Nenhum documento cadastrado ainda.</div>'; return; }
+    list.innerHTML = docs.map(function(doc, idx){
+      return '<div class="dash-card" style="padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+        '<div><b style="color:var(--headTxt);">' + doc.title + '</b><div style="font-size:9px;opacity:.8;">' + doc.content.length + ' caracteres</div></div>' +
+        '<button type="button" data-del-doc="' + idx + '" class="gb-nav-btn" style="color:#f87171;">Excluir</button>' +
+      '</div>';
+    }).join('');
+    list.querySelectorAll('[data-del-doc]').forEach(function(btn){
+      btn.onclick = function(){
+        var arr = getDocs(); arr.splice(parseInt(this.dataset.delDoc, 10), 1); saveDocs(arr);
+      };
+    });
+  }
+
+  function renderTopics(){
+    var q = (d.getElementById('kn-top-search').value || '').toLowerCase();
+    var topics = getTopics(), list = d.getElementById('kn-top-list');
+    var filtered = topics.filter(function(t){
+      return !q || (t.titulo + ' ' + t.conteudo).toLowerCase().indexOf(q) !== -1;
+    });
+    if (!filtered.length){
+      list.innerHTML = '<div style="font-size:10px;opacity:.7;">Nenhum t\xF3pico gerado. Envie seus docs na aba "Docs" e clique em "\u2728 Organizar Docs".</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(function(t, idx){
+      return '<div class="dash-card" style="padding:8px;">' +
+        '<div class="dash-card-title"><span>' + t.titulo + '</span><button type="button" data-copy-top="' + idx + '" class="gb-nav-btn">Copiar</button></div>' +
+        '<div style="font-size:10px;white-space:pre-wrap;line-height:1.4;">' + t.conteudo + '</div>' +
+      '</div>';
+    }).join('');
+    list.querySelectorAll('[data-copy-top]').forEach(function(btn){
+      btn.onclick = function(){
+        var item = filtered[parseInt(this.dataset.copyTop, 10)];
+        if (item){
+          navigator.clipboard.writeText(item.conteudo);
+          var old = this.innerText; this.innerText = 'Copiado!';
+          setTimeout(function(){ btn.innerText = old; }, 1500);
+        }
+      };
+    });
+  }
+
+  // Upload de arquivo
+  d.getElementById('kn-file').onchange = function(e){
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev){
+      d.getElementById('kn-doc-title').value = file.name.replace(/\.[^/.]+$/, '');
+      d.getElementById('kn-doc-text').value = ev.target.result || '';
+    };
+    reader.readAsText(file);
+  };
+
+  // Salvar documento
+  d.getElementById('kn-save-doc').onclick = function(){
+    var title = d.getElementById('kn-doc-title').value.trim();
+    var text = d.getElementById('kn-doc-text').value.trim();
+    if (!title || !text) return alert('Preencha o t\xEDtulo e o conte\xFAdo do documento.');
+    var arr = getDocs();
+    arr.push({ title: title, content: text });
+    saveDocs(arr);
+    d.getElementById('kn-doc-title').value = '';
+    d.getElementById('kn-doc-text').value = '';
+    d.getElementById('kn-file').value = '';
+  };
+
+  d.getElementById('kn-top-search').oninput = renderTopics;
+
+  // Chamada reutilizável à API Groq
+  async function askGroqKnowledge(sysPrompt, userPrompt){
+    var key = getGroqKey();
+    if (!key) throw new Error('Configure sua API Key da Groq na aba "IA Groq" primeiro.');
+    var res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b',
+        messages: [
+          { role: 'system', content: sysPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        temperature: 0.2
+      })
+    });
+    var data = await res.json();
+    if (data.error) throw new Error(data.error.message || 'Erro na API Groq');
+    return data.choices?.[0]?.message?.content?.trim() || '';
+  }
+
+  // 5. Organizar Docs em Tópicos prontos
+  d.getElementById('kn-gen-top').onclick = async function(){
+    var docs = getDocs();
+    if (!docs.length) return alert('Adicione pelo menos 1 documento na aba "Docs" primeiro.');
+    var btn = this, old = btn.innerText;
+    btn.disabled = true; btn.innerText = '\u23F3 Organizando...';
+    var baseTxt = docs.map(function(x){ return '### ' + x.title + '\n' + x.content; }).join('\n\n').slice(0, 14000);
+    var sys = 'Voc\xEA organiza manuais de atendimento. Leia os documentos e retorne APENAS um JSON v\xE1lido (array de objetos) no formato [{"titulo":"Nome do T\xF3pico","conteudo":"Texto curto e pronto para uso no atendimento"}]. N\xE3o use crases ou markdown fora do JSON.';
+    try {
+      var rawRes = await askGroqKnowledge(sys, baseTxt);
+      var clean = rawRes.replace(/^```json\s*/i, '').replace(/```$/,'').trim();
+      var parsed = JSON.parse(clean);
+      if (Array.isArray(parsed)) saveTopics(parsed);
+    } catch(err){
+      alert('N\xE3o foi poss\xEDvel organizar os t\xF3picos: ' + err.message);
+    }
+    btn.disabled = false; btn.innerText = old;
+  };
+
+  // 6. Perguntar dúvida com base nos documentos
+  d.getElementById('kn-ask-btn').onclick = async function(){
+    var q = d.getElementById('kn-q').value.trim();
+    if (!q) return;
+    var docs = getDocs();
+    var btn = this, old = btn.innerText;
+    btn.disabled = true; btn.innerText = '\u23F3 CONSULTANDO...';
+    d.getElementById('kn-ans-box').style.display = 'block';
+    d.getElementById('kn-ans').value = 'Buscando nos seus documentos...';
+    var baseTxt = docs.map(function(x){ return '### ' + x.title + '\n' + x.content; }).join('\n\n').slice(0, 14000);
+    var sys = 'Voc\xEA \xE9 um assistente de suporte. Responda \xE0 d\xFAvida do atendente de forma clara, direta e pronta para uso, baseando-se prioritariamente nos documentos abaixo. Se a informa\xE7\xE3o n\xE3o estiver nos documentos, avise brevemente.\n\nDOCUMENTOS:\n' + (baseTxt || 'Nenhum documento enviado.');
+    try {
+      d.getElementById('kn-ans').value = await askGroqKnowledge(sys, q);
+    } catch(err){
+      d.getElementById('kn-ans').value = 'Erro: ' + err.message;
+    }
+    btn.disabled = false; btn.innerText = old;
+  };
+
+  d.getElementById('kn-copy-ans').onclick = function(){
+    navigator.clipboard.writeText(d.getElementById('kn-ans').value);
+    var btn = this, o = btn.innerText; btn.innerText = 'COPIADO!';
+    setTimeout(function(){ btn.innerText = o; }, 1500);
+  };
+  d.getElementById('kn-use-ans').onclick = function(){
+    setVal(d.getElementById('m-msg'), d.getElementById('kn-ans').value);
+    d.getElementById('side-reg').click();
+  };
+})();
